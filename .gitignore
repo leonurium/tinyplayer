@@ -1,0 +1,8 @@
+# build output
+build/
+
+# signing material
+*.keystore
+
+# raw AAR (extracted classes.jar + jni/*.so under libs/ are kept so builds work)
+libs/*.aar
