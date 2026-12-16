@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,26 +19,37 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import com.leo.tinyplayer.domain.model.BrowseKind;
+import com.leo.tinyplayer.domain.model.Item;
+import com.leo.tinyplayer.domain.model.LastPlayed;
 
 import java.util.ArrayList;
 import java.util.List;
 
+// Presentation: catalog UI. Composition-root-dependent objects come from App;
+// browsing/searching/resolving run through domain use cases off the UI thread.
 public class MainActivity extends Activity {
 
-    final List<Item> items = new ArrayList<Item>();
-    final Handler ui = new Handler(Looper.getMainLooper());
-    ListView list;
-    EditText search;
-    TextView status;
-    ItemAdapter adapter;
-    PosterCache posters;
+    private final List<Item> items = new ArrayList<Item>();
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    private App app;
+    private ListView list;
+    private EditText search;
+    private TextView status;
+    private ItemAdapter adapter;
+
+    private BrowseKind kind = BrowseKind.POPULAR;
+    private String query;      // last search query, or null for browse
+    private int page = 1;
+    private String sourceKeySeen;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Tls.init();
-        LocalProxy.start();
-        posters = new PosterCache(this);
+        app = (App) getApplication();
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -48,7 +60,7 @@ public class MainActivity extends Activity {
         bar.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         search = new EditText(this);
-        search.setHint("Search Internet Archive films");
+        search.setHint("Search the library");
         search.setSingleLine(true);
         search.setInputType(InputType.TYPE_CLASS_TEXT);
         search.setTextColor(Color.WHITE);
@@ -58,10 +70,30 @@ public class MainActivity extends Activity {
         Button go = new Button(this);
         go.setText("Go");
         bar.addView(go);
-        Button tv = new Button(this);
-        tv.setText("TV");
-        bar.addView(tv);
+        Button src = new Button(this);
+        src.setText("Source");
+        src.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SourceActivity.class));
+            }
+        });
+        bar.addView(src);
         root.addView(bar);
+
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setPadding(dp(12), 0, dp(12), dp(4));
+        addTab(tabs, "Popular", BrowseKind.POPULAR);
+        addTab(tabs, "Latest", BrowseKind.LATEST);
+        addTab(tabs, "Rated", BrowseKind.RATED);
+        addTab(tabs, "TV", BrowseKind.TV);
+        Button more = new Button(this);
+        more.setText("\u25BC");
+        more.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { nextPage(); }
+        });
+        tabs.addView(more);
+        root.addView(tabs);
 
         status = new TextView(this);
         status.setTextColor(0xFFAAAAAA);
@@ -77,13 +109,24 @@ public class MainActivity extends Activity {
         list.setAdapter(adapter);
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        Button cont = new Button(this);
+        cont.setText("Continue last played");
+        cont.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { continueLast(); }
+        });
+        root.addView(cont);
+
         setContentView(root);
 
         go.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { doSearch(); }
-        });
-        tv.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { load(true); }
+            public void onClick(View v) {
+                String q = search.getText().toString().trim();
+                if (q.length() == 0) return;
+                query = q;
+                kind = BrowseKind.SEARCH;
+                page = 1;
+                load();
+            }
         });
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
@@ -91,46 +134,76 @@ public class MainActivity extends Activity {
             }
         });
 
-        load(false);
+        sourceKeySeen = app.source().key();
+        load();
     }
 
-    int dp(int v) {
+    @Override
+    protected void onResume() {
+        super.onResume();
+        String current = app.source().key();
+        if (sourceKeySeen != null && !sourceKeySeen.equals(current)) {
+            query = null;
+            kind = BrowseKind.POPULAR;
+            page = 1;
+            search.setText("");
+            load();
+        }
+        sourceKeySeen = current;
+    }
+
+    private void addTab(LinearLayout tabs, String label, final BrowseKind k) {
+        Button btn = new Button(this);
+        btn.setText(label);
+        btn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                query = null;
+                kind = k;
+                page = 1;
+                search.setText("");
+                load();
+            }
+        });
+        tabs.addView(btn);
+    }
+
+    private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
     }
 
-    void doSearch() {
-        String q = search.getText().toString().trim();
-        final String query = q.length() == 0 ? null : q;
-        status.setText("Searching\u2026");
-        new Thread(new Runnable() {
-            public void run() {
-                try {
-                    final List<Item> res = query == null ? Ia.popular(false) : Ia.search(query);
-                    ui.post(new Runnable() { public void run() { render(res, query); status.setText("");
-                        status.setText((query == null ? "Feature Films" : "\"" + query + "\"") + "  \u2022  " + res.size()); } });
-                } catch (final Exception e) {
-                    ui.post(new Runnable() { public void run() { status.setText("Error: " + e.getMessage()); } });
-                }
-            }
-        }).start();
+    private void nextPage() {
+        page++;
+        load();
     }
 
-    void load(final boolean tv) {
+    private void load() {
+        final BrowseKind k = kind;
+        final String q = query;
+        final int pg = page;
         status.setText("Loading\u2026");
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    final List<Item> res = Ia.popular(tv);
-                    ui.post(new Runnable() { public void run() { render(res, null);
-                        status.setText((tv ? "Classic TV" : "Feature Films") + "  \u2022  " + res.size()); } });
+                    final List<Item> res = q == null
+                            ? app.browseTitles().browse(app.source(), k, pg)
+                            : app.browseTitles().search(app.source(), q, pg);
+                    ui.post(new Runnable() {
+                        public void run() {
+                            render(res);
+                            String title = q == null ? k.label : "\"" + q + "\"";
+                            status.setText(title + "  \u2022  page " + pg + "  \u2022  " + res.size());
+                        }
+                    });
                 } catch (final Exception e) {
-                    ui.post(new Runnable() { public void run() { status.setText("Error: " + e.getMessage()); } });
+                    ui.post(new Runnable() {
+                        public void run() { status.setText("Error: " + PlaybackLauncher.message(e)); }
+                    });
                 }
             }
         }).start();
     }
 
-    void render(List<Item> res, String q) {
+    private void render(List<Item> res) {
         items.clear();
         items.addAll(res);
         adapter.notifyDataSetChanged();
@@ -143,38 +216,64 @@ public class MainActivity extends Activity {
         });
     }
 
-    void open(final Item it) {
-        status.setText("Resolving \u201C" + it.title + "\u201D\u2026");
+    private void open(final Item it) {
+        if (!it.series) {
+            launcher().play(it, null, callback());
+            return;
+        }
         new Thread(new Runnable() {
             public void run() {
-                String local = null;
-                String err = null;
                 try {
-                    String https = Ia.resolve(it.sourceId);
-                    LocalProxy px = LocalProxy.get();
-                    if (px != null) local = px.urlFor(https);
-                    if (local == null) err = "proxy unavailable";
-                } catch (Exception e) {
-                    err = e.getMessage();
+                    final List<com.leo.tinyplayer.domain.model.Episode> eps =
+                            app.listEpisodes().list(app.source(), it);
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (eps.size() > 1) {
+                                startActivity(PlaybackLauncher.episodesIntent(MainActivity.this, it));
+                            } else if (eps.size() == 1) {
+                                launcher().play(it, eps.get(0), callback());
+                            } else {
+                                launcher().play(it, null, callback());
+                            }
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        public void run() { launcher().play(it, null, callback()); }
+                    });
                 }
-                final String url = local;
-                final String error = err;
-                ui.post(new Runnable() {
-                    public void run() {
-                        if (url == null) { status.setText("No stream: " + error); return; }
-                        status.setText("");
-                        play(it.title, url);
-                    }
-                });
             }
         }).start();
     }
 
-    void play(String title, String url) {
-        Intent i = new Intent(this, PlayerActivity.class);
-        i.putExtra("url", url);
-        i.putExtra("title", title);
-        startActivity(i);
+    private void continueLast() {
+        final LastPlayed last = app.history().load();
+        if (last == null) {
+            Toast.makeText(this, "Nothing played yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Item it = new Item();
+        it.sourceKey = last.sourceKey;
+        it.id = last.itemId;
+        it.title = last.title;
+        com.leo.tinyplayer.domain.model.Episode ep = null;
+        if (last.episodeFile != null) {
+            ep = com.leo.tinyplayer.domain.model.Episode.ofTitle(
+                    last.episodeTitle == null ? "" : last.episodeTitle, last.episodeFile);
+        }
+        final com.leo.tinyplayer.domain.model.Episode episode = ep;
+        launcher().play(it, episode, callback());
+    }
+
+    private PlaybackLauncher launcher() {
+        return new PlaybackLauncher(this);
+    }
+
+    private PlaybackLauncher.Callback callback() {
+        return new PlaybackLauncher.Callback() {
+            public void onResolving(String msg) { status.setText(msg); }
+            public void onError(String msg) { status.setText(msg); }
+        };
     }
 
     class ItemAdapter extends BaseAdapter {
@@ -203,7 +302,7 @@ public class MainActivity extends Activity {
             t.setTextColor(Color.WHITE);
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             t.setSingleLine(true);
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setEllipsize(TextUtils.TruncateAt.END);
             col.addView(t);
 
             TextView meta = new TextView(MainActivity.this);
@@ -215,14 +314,15 @@ public class MainActivity extends Activity {
             ov.setTextColor(0xFF999999);
             ov.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             ov.setMaxLines(2);
-            ov.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            ov.setEllipsize(TextUtils.TruncateAt.END);
             col.addView(ov);
 
             Item it = items.get(pos);
             t.setText(it.title);
-            meta.setText((it.tv ? "TV" : "Film") + (it.year.length() > 0 ? "  \u2022  " + it.year : ""));
+            String type = it.series ? "Series" : "Film";
+            meta.setText(type + (it.year.length() > 0 ? "  \u2022  " + it.year : ""));
             ov.setText(it.overview);
-            posters.load(it.poster, iv);
+            app.posters().load(it.poster, iv);
 
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {

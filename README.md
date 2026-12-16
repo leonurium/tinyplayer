@@ -52,19 +52,48 @@ tools/install-sdk.sh          # once: JDK17 + platform-25 + build-tools 34
 ./deploy.sh 192.168.0.111:5555
 ```
 
-First run shows "Feature Films" automatically — no configuration, no server URL.
+First run shows **Popular** films automatically — no configuration, no server URL.
 
 ## Files
 
-- `src/com/leo/tinyplayer/MainActivity.java` — Archive catalog, search, TV, d-pad list
+- `src/com/leo/tinyplayer/App.java` — composition root (wires ports→adapters once)
+- `src/com/leo/tinyplayer/MainActivity.java` — catalog UI: Popular/Latest/Rated/TV tabs, search, paging, Continue
+- `src/com/leo/tinyplayer/EpisodeActivity.java` — episode picker for series
+- `src/com/leo/tinyplayer/SourceActivity.java` — pick Internet Archive or your own library
 - `src/com/leo/tinyplayer/PlayerActivity.java` — native `MediaPlayer` + SurfaceView, aspect fit
-- `src/com/leo/tinyplayer/Ia.java` — Internet Archive catalog + MP4 resolution
-- `src/com/leo/tinyplayer/LocalProxy.java` — on-device HTTPS→cleartext loopback proxy
-- `src/com/leo/tinyplayer/Tls.java` — Conscrypt TLS bootstrap
-- `src/com/leo/tinyplayer/Http.java`, `Item.java`, `PosterCache.java`
+- `src/com/leo/tinyplayer/PlaybackLauncher.java` — resolve→play glue shared by catalog/episode UIs
+- `src/com/leo/tinyplayer/domain/` — `model/` (Item, Episode, Playback…) + `usecase/` (BrowseTitles, ListEpisodes, ResolvePlayback)
+- `src/com/leo/tinyplayer/data/port/` — `ContentSource`, `StreamProxy`, `HttpClient`, `PosterLoader`, `History`, `TlsProvider`
+- `src/com/leo/tinyplayer/data/archive/` — `ArchiveContentSource` (Internet Archive, series-aware)
+- `src/com/leo/tinyplayer/data/mediaserver/` — `MediaLibrarySource` (your own JSON library)
+- `src/com/leo/tinyplayer/data/net/` — `HttpUrlClient`, `ConscryptTls`; `image/` — `LruPosterLoader`; `store/` — `PrefsHistory`
+- `src/com/leo/tinyplayer/platform/` — `LocalStreamProxy` (HTTPS→cleartext loopback, HLS-aware) + `PlaylistRewriter`
 - `libs/` — Conscrypt `classes.jar` + `armeabi-v7a/libconscrypt_jni.so`
 - `build.sh`, `deploy.sh`, `tools/install-sdk.sh`
 - `docs/` — PRD, architecture (Clean Architecture), design
+
+## Content sources
+
+- **Internet Archive** (default): public-domain / classic film and TV; multi-file items open an
+  episode picker. Keyless, lawful, zero-config.
+- **Samples** (free test clips): Big Buck Bunny (MP4 + HLS), Sintel, and a CC0 flower clip. Use
+  this to verify playback and HLS on any network without depending on a catalog's availability.
+- **My media library** (optional): point *Source → My media library* at a base URL you host. The
+  app reads `<base>/tinyplayer/library.json` and plays only your own files (MP4 or HLS), e.g. a
+  NAS, Jellyfin export, or a plain static directory. Nothing third-party is scraped.
+
+### Library manifest shape
+
+```json
+{ "items": [
+  { "id":"movie-1", "title":"My Film", "year":"2020", "overview":"…",
+    "poster":"https://nas/cover.jpg", "url":"https://nas/film.mp4" },
+  { "id":"show-1", "title":"My Show", "series":true,
+    "episodes":[{"title":"Pilot","season":1,"number":1,"url":"https://nas/s01e01.m3u8"}] } ] }
+```
+
+HLS (`.m3u8`) works on this device because the loopback proxy rewrites every playlist URI back to
+`127.0.0.1`, so `MediaPlayer` never has to do TLS itself.
 
 ## Verified on the device
 
