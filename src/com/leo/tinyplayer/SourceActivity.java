@@ -37,8 +37,13 @@ public class SourceActivity extends Activity {
         root.addView(title);
 
         final RadioGroup group = new RadioGroup(this);
+        final RadioButton lk = new RadioButton(this);
+        lk.setText("LK21 (default; falls back to Internet Archive)");
+        lk.setTextColor(0xFFDDDDDD);
+        group.addView(lk);
+
         final RadioButton archive = new RadioButton(this);
-        archive.setText("Internet Archive (public-domain films)");
+        archive.setText("Internet Archive only (public-domain films)");
         archive.setTextColor(0xFFDDDDDD);
         group.addView(archive);
 
@@ -46,11 +51,6 @@ public class SourceActivity extends Activity {
         samples.setText("Samples (free test clips: Big Buck Bunny, flower, HLS)");
         samples.setTextColor(0xFFDDDDDD);
         group.addView(samples);
-
-        final RadioButton lk = new RadioButton(this);
-        lk.setText("LK21 (movies + series, scrape)");
-        lk.setTextColor(0xFFDDDDDD);
-        group.addView(lk);
 
         final RadioButton library = new RadioButton(this);
         library.setText("My media library");
@@ -79,7 +79,7 @@ public class SourceActivity extends Activity {
         String key = app.sourceKey();
         group.check("library".equals(key) ? library.getId()
                 : "samples".equals(key) ? samples.getId()
-                : "lk21".equals(key) ? lk.getId() : archive.getId());
+                : "archive".equals(key) ? archive.getId() : lk.getId());
         group.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             public void onCheckedChanged(RadioGroup g, int checkedId) {
                 base.setEnabled(checkedId == library.getId());
@@ -101,7 +101,7 @@ public class SourceActivity extends Activity {
                 int id = group.getCheckedRadioButtonId();
                 app.setSourceKey(id == library.getId() ? "library"
                         : id == samples.getId() ? "samples"
-                        : id == lk.getId() ? "lk21" : "archive");
+                        : id == archive.getId() ? "archive" : "lk21");
                 finish();
             }
         });

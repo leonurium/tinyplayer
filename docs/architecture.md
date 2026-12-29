@@ -14,7 +14,7 @@ deliberately **flattened** realization of these layers (activities act as compos
 5. **Tiny artifact**, **standalone** (no LAN helper).
 
 These produce: bundled **Conscrypt** TLS + an **in-app loopback proxy** + native playback, with
-Internet Archive as the content system.
+LK21 as the default content system and Internet Archive as automatic fallback.
 
 ## 2. Layers (outermost → innermost)
 
@@ -56,7 +56,7 @@ nothing of adapters, adapters nothing of Activities. The **in-app proxy is an in
 
 | Port (inner) | Adapter (outer) | Responsibility |
 |---|---|---|
-| `ContentSource` | `ArchiveContentSource`, `SamplesContentSource`, `MediaLibrarySource` | browse/search → `List<Item>`; episodes; resolve to upstream URL |
+| `ContentSource` | `Lk21ContentSource`, `FallbackContentSource`, `ArchiveContentSource`, `SamplesContentSource`, `MediaLibrarySource` | browse/search → `List<Item>`; episodes; resolve to upstream URL |
 | `StreamProxy` | `LocalStreamProxy` | Expose loopback `http://127.0.0.1:PORT/…?u=…`; fetch HTTPS (incl. HLS) and pipe cleartext |
 | `TlsProvider` | `ConscryptTls` | Install Conscrypt as default SSL factory |
 | `HttpClient` | `HttpUrlClient` | GET text/JSON over HTTPS |
@@ -69,6 +69,8 @@ nothing of adapters, adapters nothing of Activities. The **in-app proxy is an in
 | Current class | Layer | Clean role |
 |---|---|---|
 | `Item`, `Episode`, `Playback`, `LastPlayed` | Entity | domain models |
+| `Lk21ContentSource` | Adapter | `ContentSource` (LK21 default; C/JNI scanner) |
+| `FallbackContentSource` | Adapter | `ContentSource` composite (LK21 → Archive) |
 | `ArchiveContentSource` | Adapter | `ContentSource` (Internet Archive) |
 | `MediaLibrarySource` | Adapter | `ContentSource` (your own library) |
 | `LocalStreamProxy` + `PlaylistRewriter` | Adapter | `StreamProxy` (HTTPS→cleartext, HLS-aware) |
@@ -102,6 +104,8 @@ com.leo.tinyplayer
 ├── data
 │   ├── port/                    ContentSource, StreamProxy, HttpClient,
 │   │                            PosterLoader, History, TlsProvider
+│   ├── lk21/                    Lk21ContentSource + parsers over jni/lk21_*.c
+│   ├── fallback/                FallbackContentSource (LK21 → Internet Archive)
 │   ├── archive/                 ArchiveContentSource  (Internet Archive)
 │   ├── samples/                 SamplesContentSource  (free CC test clips)
 │   ├── mediaserver/             MediaLibrarySource    (your own JSON library)
@@ -120,10 +124,13 @@ adapter classes import `domain` + their own port; only `App` names concrete adap
 ### 6.1 Browse / search (standalone)
 ```
 MainActivity → BrowseTitles.browse/search
-  → ContentSource → HttpClient.get(https …)                     [Conscrypt TLS]
-  ← JSON → List<Item>
+  → FallbackContentSource → Lk21ContentSource → HttpClient.get(https …) [Conscrypt TLS]
+        └─ on error / empty rows → ArchiveContentSource
+  ← List<Item> (each carries its real sourceKey)
   → ItemAdapter → PosterLoader (https …, Conscrypt)
 ```
+Resolve/episode/continue dispatch by `item.sourceKey` via `App.sourceFor(item)`, so fallback
+rows stay playable from the correct adapter.
 
 ### 6.2 Resolve & play (standalone)
 ```
@@ -172,7 +179,8 @@ MediaPlayer --GET http://127.0.0.1:PORT/{s|hls/…|seg/…}?u=<https>--> LocalSt
 - **Configuration:** none required for Internet Archive; an optional personal-library base URL enables `MediaLibrarySource`.
 - **Error handling:** catalog errors → status text; resolve errors → "No stream"; playback errors
   via `MediaPlayer.OnErrorListener`.
-- **Caching:** posters in a byte-bounded `LruCache` (~maxMemory/16), downsampled.
+- **Caching:** posters in a byte-bounded `LruCache` (capped at 6 MB), downsampled; LK21 detail
+  pages in a 6-entry LRU so repeated episode/stream lookups stay cheap and memory bounded.
 - **Security:** CA-validated HTTPS via Conscrypt; loopback-only proxy; player Activity non-exported.
 
 ## 9. Key decisions (ADRs)
@@ -180,7 +188,7 @@ MediaPlayer --GET http://127.0.0.1:PORT/{s|hls/…|seg/…}?u=<https>--> LocalSt
 - **ADR-1 Native playback, not WebView** — WebView 55 can't run modern players; native decode is efficient.
 - **ADR-2 Bundle Conscrypt** — restores modern TLS on an OS whose stack is dead.
 - **ADR-3 In-app loopback proxy** — bridges MediaPlayer's lack of TLS without any LAN helper; keeps the proven cleartext→VPU path.
-- **ADR-4 Pluggable lawful sources** — Internet Archive + a personal media library + free test samples, all behind `ContentSource`; no piracy/scraper integrations.
+- **ADR-4 Pluggable sources with failover** — LK21 default, Internet Archive fallback composite, personal media library, and free test samples all behind `ContentSource`; dispatch by item source keeps each row playable.
 - **ADR-5 No AndroidX / no Gradle** — minimal artifact; direct SDK toolchain; one native `.so` ABI.
 - **ADR-6 HLS via the proxy** — playlists are rewritten to loopback so HLS works on a TLS-dead device; the player still sees a genuine `.m3u8` path.
 - **ADR-7 Dedicated upstream client (`HttpUpstream`)** — this device advertises a global IPv6 address with no working route, so `HttpURLConnection` to a dual-stack host stalls ~12 s on the AAAA attempt, past the player's 10 s socket timeout. Android ignores `java.net.preferIPv4Stack`, and rewriting the URL to an IPv4 literal breaks TLS SNI. So the proxy resolves the host itself, connects TCP to the IPv4 address, and layers Conscrypt TLS with the real hostname — fast connect, valid SNI. Verified: Big Buck Bunny (MP4 + HLS) and Sex Madness all play hardware-decoded on the C80.
@@ -191,4 +199,5 @@ MediaPlayer --GET http://127.0.0.1:PORT/{s|hls/…|seg/…}?u=<https>--> LocalSt
 2. ✅ Season/episode use case + picker (`ListEpisodes`, `EpisodeActivity`).
 3. ✅ Resume-from-last (`History`/`PrefsHistory`, "Continue last played").
 4. ✅ Alternative `ContentSource`: personal media library behind the same port.
-5. Next: seek/scrubber UI, subtitle tracks, and a Jellyfin adapter (same port).
+5. ✅ LK21 default source with Internet Archive fallback composite.
+6. Next: seek/scrubber UI, subtitle tracks, and a Jellyfin adapter (same port).

@@ -11,6 +11,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
@@ -50,6 +51,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         app = (App) getApplication();
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -225,7 +227,7 @@ public class MainActivity extends Activity {
             public void run() {
                 try {
                     final List<com.leo.tinyplayer.domain.model.Episode> eps =
-                            app.listEpisodes().list(app.source(), it);
+                            app.listEpisodes().list(app.sourceFor(it), it);
                     ui.post(new Runnable() {
                         public void run() {
                             if (eps.size() > 1) {

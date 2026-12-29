@@ -35,33 +35,28 @@ public final class Lk21ContentSource implements ContentSource {
     private static final String SEARCH_REFERER = "https://tv13.lk21official.cc/";
     private static final String UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    private static final int PAGE_CACHE = 6;
 
     private final HttpClient http;
-    private final String server;
     private final Materialise materialise;
-    // item.id -> page whose <h1>/season-data/player the parser reads.
-    private final Map<String, String> pages = new LinkedHashMap<String, String>();
-    // item.id -> origin that page lives on (lk21.de or dramamu.lk21.de).
-    private final Map<String, String> origins = new LinkedHashMap<String, String>();
+    // Bounded LRU: item.id -> fetched detail page + its origin. Keeps repeated
+    // episode/stream lookups cheap without retaining every page in RAM.
+    private final Map<String, Detail> pages =
+            new LinkedHashMap<String, Detail>(PAGE_CACHE, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Detail> eldest) {
+                    return size() > PAGE_CACHE;
+                }
+            };
     private String searchBase;
 
     public Lk21ContentSource(HttpClient http) {
-        this(http, "p2p");
+        this(http, null);
     }
 
-    public Lk21ContentSource(HttpClient http, String server) {
-        this(http, server, null);
-    }
-
-    public Lk21ContentSource(HttpClient http, String server, Materialise materialise) {
+    Lk21ContentSource(HttpClient http, Materialise materialise) {
         this.http = http;
-        this.server = server == null || server.length() == 0 ? "p2p" : server;
         this.materialise = materialise;
-    }
-
-    // Package-visible test seam: called by the offline parser check.
-    static String detailTitle(String html) {
-        return Lk21Html.stripDecoded(Lk21Html.element(html, "h1", ""));
     }
 
     @Override
@@ -77,6 +72,7 @@ public final class Lk21ContentSource implements ContentSource {
     @Override
     public List<Item> browse(BrowseKind kind, int page) throws Exception {
         String base;
+        boolean series = false;
         switch (kind) {
             case LATEST:
                 base = SITE + "/latest";
@@ -86,6 +82,7 @@ public final class Lk21ContentSource implements ContentSource {
                 break;
             case TV:
                 base = SERIES_SITE + "/latest";
+                series = true;
                 break;
             case POPULAR:
             default:
@@ -93,7 +90,7 @@ public final class Lk21ContentSource implements ContentSource {
                 break;
         }
         String url = page > 1 ? base + "/page/" + page : base;
-        List<Row> rows = Lk21Parser.list(fetch(url, SITE + "/", "text/html"));
+        List<Row> rows = Lk21Parser.list(fetch(url, SITE + "/", "text/html"), series);
         return items(rows);
     }
 
@@ -108,7 +105,7 @@ public final class Lk21ContentSource implements ContentSource {
 
     @Override
     public List<Episode> episodes(Item item) throws Exception {
-        List<Lk21Parser.EpisodeRow> rows = Lk21Parser.episodes(detail(item));
+        List<Lk21Parser.EpisodeRow> rows = Lk21Parser.episodes(detail(item).body);
         List<Episode> out = new ArrayList<Episode>(rows.size());
         for (Lk21Parser.EpisodeRow r : rows) out.add(r.episode());
         return out;
@@ -116,17 +113,13 @@ public final class Lk21ContentSource implements ContentSource {
 
     @Override
     public String streamUrl(Item item, Episode episode) throws Exception {
-        String page = detail(item);
+        Detail d = detail(item);
+        String page = d.body;
         if (episode != null && episode.file != null && episode.file.length() > 0) {
-            String origin = originOf(item);
-            page = fetch(origin + "/" + episode.file, origin + "/", "text/html");
+            page = fetch(d.origin + "/" + episode.file, d.origin + "/", "text/html");
         }
-        String iframe = Lk21Parser.playerIframe(page, server);
+        String iframe = Lk21Parser.playerIframe(page);
         String play = iframe.length() == 0 ? "" : resolve(iframe);
-        if (play.length() == 0 && !"p2p".equals(server)) {
-            String fallback = Lk21Parser.playerIframe(page, "p2p");
-            play = fallback.length() == 0 ? "" : resolve(fallback);
-        }
         if (play.length() == 0) throw new Exception("could not resolve a playable stream");
         return play;
     }
@@ -145,7 +138,7 @@ public final class Lk21ContentSource implements ContentSource {
         String base = SEARCH_FALLBACK;
         try {
             String page = fetch(SITE + "/search", SITE + "/", "text/html");
-            String found = between(page, "data-search_url='", "'");
+            String found = Lk21Html.between(page, "data-search_url='", "'");
             if (found.length() > 0) base = trimSlash(found);
         } catch (Exception ignore) {
             // known-good fallback host
@@ -157,23 +150,24 @@ public final class Lk21ContentSource implements ContentSource {
     // One cached fetch per item page: detail(), episodes() and streamUrl() all
     // share it. Series slugs redirect to the series site, which serves the same
     // season-data block, so follow that redirect once here.
-    private String detail(Item item) throws Exception {
-        String cached = pages.get(item.id);
+    private Detail detail(Item item) throws Exception {
+        Detail cached;
+        synchronized (pages) {
+            cached = pages.get(item.id);
+        }
         if (cached != null) return cached;
+
         String body = fetch(SITE + "/" + item.id, SITE + "/", "text/html");
         String origin = SITE;
         if (body.indexOf("Mengalihkan ke nontondrama") >= 0) {
             origin = SERIES_SITE;
             body = fetch(SERIES_SITE + "/" + item.id, SERIES_SITE + "/", "text/html");
         }
-        pages.put(item.id, body);
-        origins.put(item.id, origin);
-        return body;
-    }
-
-    private String originOf(Item item) {
-        String o = origins.get(item.id);
-        return o == null ? SERIES_SITE : o;
+        Detail d = new Detail(origin, body);
+        synchronized (pages) {
+            pages.put(item.id, d);
+        }
+        return d;
     }
 
     // videonode.de/iframe3/<host>/<id> -> POST api.php -> embed -> GET verify.
@@ -217,14 +211,6 @@ public final class Lk21ContentSource implements ContentSource {
         return s == null ? "" : s.replace("\\/", "/");
     }
 
-    private static String between(String s, String open, String close) {
-        int a = s.indexOf(open);
-        if (a < 0) return "";
-        a += open.length();
-        int b = s.indexOf(close, a);
-        return b < 0 ? "" : s.substring(a, b);
-    }
-
     private static String trimSlash(String s) {
         while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
         return s;
@@ -232,5 +218,15 @@ public final class Lk21ContentSource implements ContentSource {
 
     private static String enc(String s) throws Exception {
         return URLEncoder.encode(s, "UTF-8").replace("+", "%20");
+    }
+
+    private static final class Detail {
+        final String origin;
+        final String body;
+
+        Detail(String origin, String body) {
+            this.origin = origin;
+            this.body = body;
+        }
     }
 }

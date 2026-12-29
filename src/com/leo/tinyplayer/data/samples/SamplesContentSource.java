@@ -1,7 +1,6 @@
 package com.leo.tinyplayer.data.samples;
 
 import com.leo.tinyplayer.data.port.ContentSource;
-import com.leo.tinyplayer.data.port.HttpClient;
 import com.leo.tinyplayer.domain.model.BrowseKind;
 import com.leo.tinyplayer.domain.model.Episode;
 import com.leo.tinyplayer.domain.model.Item;
@@ -61,12 +60,6 @@ public final class SamplesContentSource implements ContentSource {
                     "Apple HLS reference stream. Verifies master-playlist rewriting.",
                     "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"),
     };
-
-    private final HttpClient http;
-
-    public SamplesContentSource(HttpClient http) {
-        this.http = http;
-    }
 
     @Override
     public String key() {

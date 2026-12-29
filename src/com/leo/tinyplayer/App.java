@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.SharedPreferences;
 
 import com.leo.tinyplayer.data.archive.ArchiveContentSource;
+import com.leo.tinyplayer.data.fallback.FallbackContentSource;
 import com.leo.tinyplayer.data.image.LruPosterLoader;
 import com.leo.tinyplayer.data.lk21.Lk21ContentSource;
 import com.leo.tinyplayer.data.mediaserver.MediaLibrarySource;
@@ -15,6 +16,7 @@ import com.leo.tinyplayer.data.port.History;
 import com.leo.tinyplayer.data.port.HttpClient;
 import com.leo.tinyplayer.data.port.PosterLoader;
 import com.leo.tinyplayer.data.store.PrefsHistory;
+import com.leo.tinyplayer.domain.model.Item;
 import com.leo.tinyplayer.domain.usecase.BrowseTitles;
 import com.leo.tinyplayer.domain.usecase.ListEpisodes;
 import com.leo.tinyplayer.domain.usecase.ResolvePlayback;
@@ -33,7 +35,7 @@ public final class App extends Application {
     private History history;
     private ContentSource archive;
     private ContentSource samples;
-    private ContentSource lk21;
+    private ContentSource lk21Default;
     private SharedPreferences prefs;
 
     private final BrowseTitles browseTitles = new BrowseTitles();
@@ -51,8 +53,8 @@ public final class App extends Application {
         posters = new LruPosterLoader();
         history = new PrefsHistory(this);
         archive = new ArchiveContentSource(http);
-        samples = new SamplesContentSource(http);
-        lk21 = new Lk21ContentSource(http);
+        samples = new SamplesContentSource();
+        lk21Default = new FallbackContentSource(new Lk21ContentSource(http), archive);
         resolvePlayback = new ResolvePlayback(LocalStreamProxy.get());
     }
 
@@ -90,11 +92,13 @@ public final class App extends Application {
         prefs.edit().putString(KEY_LIBRARY_BASE, base == null ? "" : base.trim()).apply();
     }
 
-    // "archive" (default), "library", or "samples".
+    // "lk21" (default, with Internet Archive fallback), "archive", "library", or "samples".
     public String sourceKey() {
-        String k = prefs.getString(KEY_SOURCE, "archive");
-        if ("library".equals(k) && libraryBase().length() == 0) return "archive";
-        return k;
+        String k = prefs.getString(KEY_SOURCE, "lk21");
+        if ("library".equals(k) && libraryBase().length() == 0) return "lk21";
+        if ("archive".equals(k) || "samples".equals(k)
+                || "lk21".equals(k) || "library".equals(k)) return k;
+        return "lk21";
     }
 
     public void setSourceKey(String key) {
@@ -102,10 +106,24 @@ public final class App extends Application {
     }
 
     public ContentSource source() {
-        String key = sourceKey();
-        if ("library".equals(key)) return new MediaLibrarySource(http, libraryBase());
+        ContentSource exact = adapter(sourceKey());
+        return exact == null ? lk21Default : exact;
+    }
+
+    // Resolves the adapter that owns an item, so items reached via the fallback
+    // (or "Continue last played") keep using the source they came from.
+    public ContentSource sourceFor(Item item) {
+        ContentSource exact = item == null ? null : adapter(item.sourceKey);
+        return exact == null ? source() : exact;
+    }
+
+    private ContentSource adapter(String key) {
+        if ("lk21".equals(key)) return lk21Default;
+        if ("archive".equals(key)) return archive;
         if ("samples".equals(key)) return samples;
-        if ("lk21".equals(key)) return lk21;
-        return archive;
+        if ("library".equals(key) && libraryBase().length() > 0) {
+            return new MediaLibrarySource(http, libraryBase());
+        }
+        return null;
     }
 }

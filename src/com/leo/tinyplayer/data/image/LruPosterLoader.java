@@ -24,8 +24,10 @@ public final class LruPosterLoader implements PosterLoader {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     public LruPosterLoader() {
-        int maxKb = (int) (Runtime.getRuntime().maxMemory() / 16 / 1024);
-        if (maxKb <= 0) maxKb = 4 * 1024;
+        // Keep the bitmap cache modest even when largeHeap raises maxMemory.
+        long budget = Math.min(Runtime.getRuntime().maxMemory() / 16, 6L * 1024 * 1024);
+        int maxKb = (int) (budget / 1024);
+        if (maxKb <= 0) maxKb = 1024;
         cache = new LruCache<String, Bitmap>(maxKb) {
             @Override
             protected int sizeOf(String k, Bitmap b) {

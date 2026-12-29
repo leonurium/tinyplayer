@@ -77,8 +77,9 @@ public class EpisodeActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    final List<Episode> eps = ((App) getApplication()).listEpisodes()
-                            .list(((App) getApplication()).source(), item);
+                    final App app = (App) getApplication();
+                    final List<Episode> eps = app.listEpisodes()
+                            .list(app.sourceFor(item), item);
                     ui.post(new Runnable() {
                         public void run() {
                             episodes.clear();

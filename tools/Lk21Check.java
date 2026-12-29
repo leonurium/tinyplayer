@@ -1,5 +1,7 @@
 package com.leo.tinyplayer.data.lk21;
 
+import com.leo.tinyplayer.data.fallback.FallbackContentSource;
+import com.leo.tinyplayer.data.port.ContentSource;
 import com.leo.tinyplayer.domain.model.BrowseKind;
 import com.leo.tinyplayer.domain.model.Episode;
 import com.leo.tinyplayer.domain.model.Item;
@@ -7,6 +9,7 @@ import com.leo.tinyplayer.domain.model.Item;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +74,7 @@ public final class Lk21Check {
                 return "";
             }
         };
-        Lk21ContentSource src = new Lk21ContentSource(null, "p2p", m);
+        Lk21ContentSource src = new Lk21ContentSource(null, m);
 
         // --- search (JSON) ---------------------------------------------------
         List<Item> av = src.search("avengers endgame", 1);
@@ -111,8 +114,6 @@ public final class Lk21Check {
         batman.sourceKey = "lk21";
         batman.id = "batman-knightfall-part-1-knightfall-2026";
         batman.title = "Batman: Knightfall - Part 1: Knightfall (2026)";
-        eq("detail title", "Batman: Knightfall - Part 1: Knightfall (2026)",
-                Lk21ContentSource.detailTitle(pages.get("detail.batman")));
 
         // --- episode picker (season-data JSON) --------------------------------
         Item fam = new Item();
@@ -136,7 +137,57 @@ public final class Lk21Check {
         String ep = src.streamUrl(fam, eps.isEmpty() ? null : eps.get(1));
         ok("episode stream is m3u8", ep.contains(".m3u8"));
 
+        // --- fallback composite ------------------------------------------------
+        Item fbItem = new Item();
+        fbItem.sourceKey = "archive";
+        fbItem.id = "fallback-film";
+        fbItem.title = "Fallback Film";
+        final ContentSource fallback = new StubSource("archive", "Archive",
+                Collections.singletonList(fbItem), "https://fallback.example/film.mp4");
+        FallbackContentSource composite = new FallbackContentSource(
+                new StubSource("lk21", "LK21", null, null), fallback);
+        eq("fallback browse", 1, composite.browse(BrowseKind.POPULAR, 1).size());
+        eq("fallback search", 1, composite.search("film", 1).size());
+        eq("fallback stream dispatch", "https://fallback.example/film.mp4",
+                composite.streamUrl(fbItem, null));
+
         System.out.println(checks + " checks, " + failed + " failures");
         if (failed > 0) System.exit(1);
+    }
+
+    // Primary throws / yields nothing; fallback serves a catalog row.
+    private static final class StubSource implements ContentSource {
+        private final String key;
+        private final String label;
+        private final List<Item> rows;
+        private final String stream;
+
+        StubSource(String key, String label, List<Item> rows, String stream) {
+            this.key = key;
+            this.label = label;
+            this.rows = rows;
+            this.stream = stream;
+        }
+
+        public String key() { return key; }
+
+        public String label() { return label; }
+
+        public List<Item> browse(BrowseKind kind, int page) throws Exception {
+            if (rows == null) throw new Exception("primary down");
+            return rows;
+        }
+
+        public List<Item> search(String query, int page) throws Exception {
+            if (rows == null) throw new Exception("primary down");
+            return rows;
+        }
+
+        public List<Episode> episodes(Item item) { return Collections.emptyList(); }
+
+        public String streamUrl(Item item, Episode episode) throws Exception {
+            if (stream == null) throw new Exception("no stream");
+            return stream;
+        }
     }
 }

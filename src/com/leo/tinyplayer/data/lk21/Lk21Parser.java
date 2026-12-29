@@ -1,6 +1,9 @@
 package com.leo.tinyplayer.data.lk21;
 
+import com.leo.tinyplayer.domain.model.Episode;
+
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 // Pure parsers over LK21 markup/JSON. All string scanning happens in the
@@ -27,35 +30,24 @@ final class Lk21Parser {
             if (slug.length() == 0) continue;
             Row r = new Row();
             r.slug = slug;
-            r.type = Lk21Html.jsonStr(rec, "type").length() > 0 ? Lk21Html.jsonStr(rec, "type") : "movie";
+            String type = Lk21Html.jsonStr(rec, "type");
+            if (type.length() > 0) r.type = type;
             r.title = Lk21Html.jsonStr(rec, "title");
             if (r.title.length() == 0) r.title = slug;
-            r.year = asYear(rec, "year");
+            int year = Lk21Html.num(rec, "year");
+            r.year = year > 0 ? String.valueOf(year) : "";
             r.poster = Lk21Html.jsonStr(rec, "poster");
-            r.quality = Lk21Html.jsonStr(rec, "quality");
-            r.rating = Lk21Html.jsonNum(rec, "rating");
-            r.season = asInt(rec, "season");
-            r.episode = asInt(rec, "episode");
-            if (r.poster.length() > 0) r.poster = "https://poster.assetsy.de/wp-content/uploads/" + r.poster;
-            r.overview = "";
+            if (r.poster.length() > 0) {
+                r.poster = "https://poster.assetsy.de/wp-content/uploads/" + r.poster;
+            }
             out.add(r);
         }
         return out;
     }
 
-    private static String asYear(String json, String key) {
-        int y = Lk21Html.num(json, key);
-        return y > 0 ? String.valueOf(y) : "";
-    }
-
-    private static String asInt(String json, String key) {
-        int v = Lk21Html.num(json, key);
-        return v > 0 ? String.valueOf(v) : "";
-    }
-
     // --- browse list HTML: <article>…</article> cards, 24 per page ----------
 
-    static List<Row> list(String html) {
+    static List<Row> list(String html, boolean seriesSite) {
         List<Row> out = new ArrayList<Row>();
         if (html == null) return out;
         String[] cards = Lk21Html.articles(html);
@@ -69,37 +61,17 @@ final class Lk21Parser {
 
             Row r = new Row();
             r.slug = slug;
+            if (seriesSite || card.indexOf("class=\"episode") >= 0) r.type = "series";
             r.title = Lk21Html.stripDecoded(Lk21Html.element(card, "h3", "poster-title"));
-            if (r.title.length() == 0) r.title = Lk21Html.stripDecoded(Lk21Html.attr(Lk21Html.elementOpen(card, "img"), "alt"));
-            r.year = digitsOnly(Lk21Html.stripDecoded(Lk21Html.element(card, "span", "datePublished")));
-            String rating = Lk21Html.strip(Lk21Html.element(card, "span", "ratingValue"));
-            try {
-                double d = Double.parseDouble(rating.trim());
-                if (d > 0) r.rating = d;
-            } catch (Exception ignore) {
+            if (r.title.length() == 0) {
+                r.title = Lk21Html.stripDecoded(Lk21Html.attr(Lk21Html.elementOpen(card, "img"), "alt"));
             }
-            r.quality = qualityOf(card);
+            r.year = digitsOnly(Lk21Html.stripDecoded(Lk21Html.element(card, "span", "datePublished")));
             String img = Lk21Html.elementOpen(card, "img");
             r.poster = Lk21Html.attr(img, "src");
             out.add(r);
         }
         return out;
-    }
-
-    // "label-HD" -> "HD": the class attribute names the quality, the anchor's
-    // text is the visible badge.
-    private static String qualityOf(String card) {
-        String span = Lk21Html.element(card, "span", "label-");
-        if (span.length() == 0) return "";
-        String cls = Lk21Html.attr(span, "class");
-        int at = cls.indexOf("label-");
-        if (at >= 0) {
-            String q = cls.substring(at + "label-".length()).trim();
-            int sp = q.indexOf(' ');
-            if (sp >= 0) q = q.substring(0, sp);
-            if (q.length() > 0) return q;
-        }
-        return Lk21Html.strip(span);
     }
 
     private static String digitsOnly(String s) {
@@ -110,41 +82,6 @@ final class Lk21Parser {
             if (c >= '0' && c <= '9') b.append(c);
         }
         return b.length() >= 4 ? b.substring(0, 4) : b.toString();
-    }
-
-    // --- detail page HTML ----------------------------------------------------
-
-    static void detail(String html, Row into) {
-        if (html == null || into == null) return;
-        String title = Lk21Html.stripDecoded(Lk21Html.element(html, "h1", ""));
-        if (title.length() > 0) into.title = title;
-        if (into.year.length() == 0) into.year = yearFrom(title);
-        String rating = Lk21Html.strip(Lk21Html.element(html, "span", "rating-number"));
-        if (rating.length() == 0) rating = Lk21Html.strip(Lk21Html.element(html, "span", "ratingValue"));
-        try {
-            double d = Double.parseDouble(rating.trim());
-            if (d > 0) into.rating = d;
-        } catch (Exception ignore) {
-        }
-        String q = Lk21Html.stripDecoded(Lk21Html.element(html, "span", "label-"));
-        if (q.length() > 0) into.quality = q;
-        String syn = Lk21Html.stripDecoded(Lk21Html.element(html, "div", "synopsis"));
-        if (syn.length() > 0) into.overview = clip(syn, 420);
-        into.stream = html;
-    }
-
-    private static String yearFrom(String title) {
-        int a = title.lastIndexOf('(');
-        int b = title.lastIndexOf(')');
-        if (a < 0 || b < a + 5) return "";
-        String y = title.substring(a + 1, b).trim();
-        if (y.length() != 4) return "";
-        for (int i = 0; i < 4; i++) if (!Character.isDigit(y.charAt(i))) return "";
-        return y;
-    }
-
-    private static String clip(String s, int max) {
-        return s.length() > max ? s.substring(0, max) + "\u2026" : s;
     }
 
     // --- episode picker page: #season-data JSON + player ---------------------
@@ -171,7 +108,7 @@ final class Lk21Parser {
             String title = Lk21Html.jsonStr(rec, "title");
             out.add(new EpisodeRow(s, n, slug, title));
         }
-        out.sort(new java.util.Comparator<EpisodeRow>() {
+        out.sort(new Comparator<EpisodeRow>() {
             public int compare(EpisodeRow x, EpisodeRow y) {
                 if (x.season != y.season) return x.season - y.season;
                 return x.number - y.number;
@@ -193,21 +130,16 @@ final class Lk21Parser {
             this.title = title == null ? "" : title;
         }
 
-        com.leo.tinyplayer.domain.model.Episode episode() {
-            return new com.leo.tinyplayer.domain.model.Episode(title, season, number, slug);
+        Episode episode() {
+            return new Episode(title, season, number, slug);
         }
     }
 
     // --- player plumbing -----------------------------------------------------
 
     // https://videonode.de/iframe3/<host>/<id> from a player-holder page.
-    static String playerIframe(String html, String wantedServer) {
+    static String playerIframe(String html) {
         if (html == null) return "";
-        if (wantedServer != null && wantedServer.length() > 0 && !"p2p".equals(wantedServer)) {
-            String wanted = Lk21Html.element(html, "a", "data-server=\"" + wantedServer + "\"");
-            String src = Lk21Html.attr(wanted, "data-url");
-            if (src.length() > 0) return Lk21Html.decode(src);
-        }
         String iframe = Lk21Html.element(html, "iframe", "main-player");
         String src = Lk21Html.attr(iframe, "src");
         if (src.length() > 0) return Lk21Html.decode(src);

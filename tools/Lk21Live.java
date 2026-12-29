@@ -40,6 +40,19 @@ public final class Lk21Live {
         System.out.println("popular rows: " + latest.size()
                 + " first=" + (latest.isEmpty() ? "-" : latest.get(0).title));
         if (latest.isEmpty()) throw new Exception("browse returned nothing");
+
+        List<Item> tvTab = src.browse(BrowseKind.TV, 1);
+        System.out.println("tv rows: " + tvTab.size()
+                + " first=" + (tvTab.isEmpty() ? "-" : tvTab.get(0).title));
+        if (tvTab.isEmpty() || !tvTab.get(0).series) throw new Exception("TV browse not marked series");
+        Item tvShow = tvTab.get(0);
+        List<Episode> tvEps = src.episodes(tvShow);
+        System.out.println("tv first episodes: " + tvEps.size()
+                + " first=" + (tvEps.isEmpty() ? "-" : tvEps.get(0).label()));
+        if (tvEps.isEmpty()) throw new Exception("TV browse item had no episodes");
+        String tvStream = src.streamUrl(tvShow, tvEps.get(0));
+        System.out.println("tv first stream: " + tvStream);
+        if (!tvStream.contains(".m3u8")) throw new Exception("TV episode stream not HLS");
         System.out.println("LIVE OK");
     }
 }

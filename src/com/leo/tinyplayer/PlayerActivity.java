@@ -4,10 +4,7 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
@@ -20,11 +17,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.json.JSONObject;
-
-import java.util.HashMap;
-import java.util.Iterator;
-
 public class PlayerActivity extends Activity {
 
     SurfaceView surface;
@@ -32,10 +24,6 @@ public class PlayerActivity extends Activity {
     Button playPause;
     MediaPlayer mp;
     String url;
-    HashMap<String, String> headers = new HashMap<String, String>();
-    boolean prepared;
-    int vw, vh;
-    final Handler ui = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle b) {
@@ -44,7 +32,6 @@ public class PlayerActivity extends Activity {
         immersive();
 
         url = getIntent().getStringExtra("url");
-        loadHeaders(getIntent().getStringExtra("headers"));
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -98,18 +85,6 @@ public class PlayerActivity extends Activity {
         return (int) (v * getResources().getDisplayMetrics().density);
     }
 
-    void loadHeaders(String json) {
-        if (json == null || json.length() == 0) return;
-        try {
-            JSONObject o = new JSONObject(json);
-            Iterator<String> it = o.keys();
-            while (it.hasNext()) {
-                String k = it.next();
-                headers.put(k, o.optString(k));
-            }
-        } catch (Exception e) { }
-    }
-
     void immersive() {
         View d = getWindow().getDecorView();
         d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -124,15 +99,10 @@ public class PlayerActivity extends Activity {
         try {
             mp = new MediaPlayer();
             mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
-            if (headers.isEmpty()) {
-                mp.setDataSource(url);
-            } else {
-                mp.setDataSource(this, Uri.parse(url), headers);
-            }
+            mp.setDataSource(url);
             mp.setDisplay(surface.getHolder());
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 public void onPrepared(MediaPlayer m) {
-                    prepared = true;
                     status.setVisibility(View.GONE);
                     m.start();
                     playPause.setText("\u23F8");
@@ -140,8 +110,6 @@ public class PlayerActivity extends Activity {
             });
             mp.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
                 public void onVideoSizeChanged(MediaPlayer m, int w, int h) {
-                    vw = w;
-                    vh = h;
                     fit(w, h);
                 }
             });
@@ -189,11 +157,6 @@ public class PlayerActivity extends Activity {
             mp.start();
             playPause.setText("\u23F8");
         }
-    }
-
-    @Override
-    public void onBackPressed() {
-        super.onBackPressed();
     }
 
     @Override

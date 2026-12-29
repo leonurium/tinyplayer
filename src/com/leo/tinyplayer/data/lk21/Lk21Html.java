@@ -40,15 +40,6 @@ final class Lk21Html {
         return (int) jsonNum(src, key);
     }
 
-    static int indexOf(String src, String needle) {
-        return src == null ? -1 : src.indexOf(needle);
-    }
-
-    static String slice(String src, int from, int to) {
-        if (src == null || from < 0 || to <= from || to > src.length()) return "";
-        return src.substring(from, to);
-    }
-
     static String between(String src, String open, String close) {
         if (src == null) return "";
         int a = src.indexOf(open);

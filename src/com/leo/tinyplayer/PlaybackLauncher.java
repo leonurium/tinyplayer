@@ -34,7 +34,7 @@ final class PlaybackLauncher {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    final Playback pb = app.resolvePlayback().resolve(app.source(), item, episode);
+                    final Playback pb = app.resolvePlayback().resolve(app.sourceFor(item), item, episode);
                     app.history().save(historyOf(item, episode));
                     ui.post(new Runnable() {
                         public void run() {

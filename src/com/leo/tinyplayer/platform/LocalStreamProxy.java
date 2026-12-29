@@ -65,6 +65,10 @@ public final class LocalStreamProxy implements StreamProxy {
         else if (lower.endsWith(".ts")) route = "/seg/segment.ts";
         else if (lower.endsWith(".m4s")) route = "/seg/segment.m4s";
         else route = "/s";
+        return localUrlFor(route, upstream);
+    }
+
+    private String localUrlFor(String route, String upstream) {
         try {
             return "http://127.0.0.1:" + port + route + "?u=" + URLEncoder.encode(upstream, "UTF-8");
         } catch (Exception e) {
@@ -121,7 +125,7 @@ public final class LocalStreamProxy implements StreamProxy {
                 writeSimple(s, 400, "bad request");
                 return;
             }
-            pipe(s, method, target, range);
+            pipe(s, method, path, target, range);
         } catch (Exception e) {
             try {
                 s.close();
@@ -130,7 +134,7 @@ public final class LocalStreamProxy implements StreamProxy {
         }
     }
 
-    private void pipe(Socket s, String method, String target, String range) {
+    private void pipe(Socket s, String method, String path, String target, String range) {
         HttpUpstream.Response r = null;
         try {
             OutputStream out = s.getOutputStream();
@@ -158,7 +162,7 @@ public final class LocalStreamProxy implements StreamProxy {
                     out.flush();
                     return;
                 }
-                byte[] rewritten = PlaylistRewriter.rewrite(text, target, this::localProxyUrl)
+                byte[] rewritten = PlaylistRewriter.rewrite(text, target, this::localPlaylistChildUrl)
                         .getBytes("UTF-8");
                 writeHeaders(out, 200, "application/vnd.apple.mpegurl", rewritten.length, null);
                 if (!head) out.write(rewritten);
@@ -166,8 +170,7 @@ public final class LocalStreamProxy implements StreamProxy {
                 return;
             }
 
-            writeHeaders(out, r.code, ctype == null ? "application/octet-stream" : ctype,
-                    r.contentLength, r.contentRange);
+            writeHeaders(out, r.code, segmentType(path, ctype), r.contentLength, r.contentRange);
             if (!head) {
                 byte[] buf = new byte[65536];
                 int n;
@@ -212,10 +215,25 @@ public final class LocalStreamProxy implements StreamProxy {
     }
 
     // Rewritten child URIs (playlists or segments) keep their extension so
-    // MediaPlayer resolves them correctly through the loopback hop.
-    private String localProxyUrl(String absolute) {
+    // MediaPlayer resolves them correctly through the loopback hop. Streams with
+    // obfuscated segment extensions (LK21 serves MPEG-TS as .pict) are routed
+    // under .ts so the player's HLS path treats them as TS segments.
+    private String localPlaylistChildUrl(String absolute) {
+        String lower = absolute.split("\\?")[0].toLowerCase(Locale.US);
+        if (!(lower.endsWith(".m3u8") || lower.endsWith(".m3u")
+                || lower.endsWith(".ts") || lower.endsWith(".m4s"))) {
+            String local = localUrlFor("/seg/segment.ts", absolute);
+            if (local != null) return local;
+        }
         String local = localUrl(absolute);
         return local == null ? absolute : local;
+    }
+
+    private static String segmentType(String path, String ctype) {
+        String route = path.split("\\?")[0];
+        if ("/seg/segment.ts".equals(route)) return "video/mp2t";
+        if ("/seg/segment.m4s".equals(route)) return "video/iso.segment";
+        return ctype == null ? "application/octet-stream" : ctype;
     }
 
     private static boolean isPlaylist(String url, String ctype) {
