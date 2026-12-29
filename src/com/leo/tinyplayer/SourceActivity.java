@@ -47,6 +47,11 @@ public class SourceActivity extends Activity {
         samples.setTextColor(0xFFDDDDDD);
         group.addView(samples);
 
+        final RadioButton lk = new RadioButton(this);
+        lk.setText("LK21 (movies + series, scrape)");
+        lk.setTextColor(0xFFDDDDDD);
+        group.addView(lk);
+
         final RadioButton library = new RadioButton(this);
         library.setText("My media library");
         library.setTextColor(0xFFDDDDDD);
@@ -73,7 +78,8 @@ public class SourceActivity extends Activity {
 
         String key = app.sourceKey();
         group.check("library".equals(key) ? library.getId()
-                : "samples".equals(key) ? samples.getId() : archive.getId());
+                : "samples".equals(key) ? samples.getId()
+                : "lk21".equals(key) ? lk.getId() : archive.getId());
         group.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             public void onCheckedChanged(RadioGroup g, int checkedId) {
                 base.setEnabled(checkedId == library.getId());
@@ -94,7 +100,8 @@ public class SourceActivity extends Activity {
                 app.setLibraryBase(base.getText().toString());
                 int id = group.getCheckedRadioButtonId();
                 app.setSourceKey(id == library.getId() ? "library"
-                        : id == samples.getId() ? "samples" : "archive");
+                        : id == samples.getId() ? "samples"
+                        : id == lk.getId() ? "lk21" : "archive");
                 finish();
             }
         });

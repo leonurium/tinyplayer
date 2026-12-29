@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.leo.tinyplayer.data.archive.ArchiveContentSource;
 import com.leo.tinyplayer.data.image.LruPosterLoader;
+import com.leo.tinyplayer.data.lk21.Lk21ContentSource;
 import com.leo.tinyplayer.data.mediaserver.MediaLibrarySource;
 import com.leo.tinyplayer.data.net.ConscryptTls;
 import com.leo.tinyplayer.data.net.HttpUrlClient;
@@ -32,6 +33,7 @@ public final class App extends Application {
     private History history;
     private ContentSource archive;
     private ContentSource samples;
+    private ContentSource lk21;
     private SharedPreferences prefs;
 
     private final BrowseTitles browseTitles = new BrowseTitles();
@@ -50,6 +52,7 @@ public final class App extends Application {
         history = new PrefsHistory(this);
         archive = new ArchiveContentSource(http);
         samples = new SamplesContentSource(http);
+        lk21 = new Lk21ContentSource(http);
         resolvePlayback = new ResolvePlayback(LocalStreamProxy.get());
     }
 
@@ -102,6 +105,7 @@ public final class App extends Application {
         String key = sourceKey();
         if ("library".equals(key)) return new MediaLibrarySource(http, libraryBase());
         if ("samples".equals(key)) return samples;
+        if ("lk21".equals(key)) return lk21;
         return archive;
     }
 }
