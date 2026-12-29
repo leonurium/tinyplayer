@@ -1,15 +1,16 @@
 # TinyPlayer — Product Requirements Document (PRD)
 
-Status: Implemented (v2, standalone) · Owner: Leo · Target: DLP "C80 Pro" projector
+Status: Implemented (v3, standalone) · Owner: Leo · Target: DLP "C80 Pro" projector
 
 ---
 
 ## 1. Summary
 
 TinyPlayer is a self-contained Android movie browser and player for a severely constrained
-projector. It browses the **Internet Archive** film library and plays titles with the device's
-**hardware decoder**. It requires **no LAN helper** — it brings its own modern TLS (Conscrypt)
-and bridges to `MediaPlayer` through an **in-app loopback proxy**. Artifact: **~0.8 MB**.
+projector. It browses **LK21** by default (falling back to the **Internet Archive** if LK21
+errors or returns no rows) and plays titles with the device's **hardware decoder**. It requires
+**no LAN helper** — it brings its own modern TLS (Conscrypt) and bridges to `MediaPlayer`
+through an **in-app loopback proxy**. Artifact: **~0.8 MB**.
 
 ## 2. Problem statement
 
@@ -29,13 +30,12 @@ v1 tried a LAN gateway. v2 makes the app **standalone**: bundle a modern TLS sta
 - **G1** Fully standalone on the device's own Wi-Fi (no LAN/Mac dependency).
 - **G2** Reach modern HTTPS on Android 7 (bundle TLS).
 - **G3** Play with the RK VPU (native `MediaPlayer`), not a browser engine.
-- **G4** Browse/search a lawful catalog with posters (Internet Archive).
+- **G4** Browse/search a catalog with posters (LK21 default; Internet Archive fallback).
 - **G5** Stay tiny and light (target a few MB max).
 
 ## 4. Non-goals
 
-- No piracy streaming aggregators (they need a modern-JS ad-gated browser; out of scope).
-- No bundled content; source is Internet Archive (public-domain/classic film).
+- No bundled content; catalogs are fetched at runtime through `ContentSource` adapters.
 - No downloads/offline, accounts, recommendations, cast, or subtitles UI in v2.
 
 ## 5. Target environment (measured)
@@ -53,11 +53,11 @@ v1 tried a LAN gateway. v2 makes the app **standalone**: bundle a modern TLS sta
 
 ## 6. Functional requirements
 
-- **FR-1 Catalog**: On launch, show "Feature Films" from Internet Archive.
-- **FR-2 TV**: A button loads classic TV (`collection:classic_tv`).
-- **FR-3 Search**: Text + Go searches the Archive (movies); results show title/type/year/overview/poster.
-- **FR-4 Poster**: Each item shows a thumbnail from `archive.org/services/img/{id}`.
-- **FR-5 Play**: Selecting a title resolves a direct MP4 and plays it natively.
+- **FR-1 Catalog**: On launch, show LK21 Popular (fallback to Internet Archive on error/empty).
+- **FR-2 TV**: A button loads LK21 series (`dramamu.lk21.de` latest) or Archive classic TV.
+- **FR-3 Search**: Text + Go searches the active source; results show title/type/year/overview/poster.
+- **FR-4 Poster**: Each item shows its source thumbnail.
+- **FR-5 Play**: Selecting a title resolves an HLS/MP4 stream and plays it natively through the loopback proxy.
 - **FR-6 Player**: Fullscreen, hardware-decoded; play/pause; title; Back exits.
 - **FR-7 Aspect**: Letterbox/pillarbox preserving aspect.
 - **FR-8 Zero config**: No API key, no server URL; works first run.
@@ -91,10 +91,9 @@ v1 tried a LAN gateway. v2 makes the app **standalone**: bundle a modern TLS sta
 - Internet Archive is reachable; items expose an MP4 derivative.
 - Bundling native `.so` (Conscrypt) is acceptable (storage permits).
 
-## 11. Out of scope (v2)
+## 11. Out of scope (v3)
 
-Aggregator players, subtitles, episode picker beyond a collection browse, seek scrubber UI,
-offline caching, multi-source failover.
+Subtitles, seek scrubber UI, offline caching, downloads.
 
 ## 12. Risks & mitigations
 
@@ -104,7 +103,7 @@ offline caching, multi-source failover.
 | MediaPlayer can't TLS | In-app loopback proxy converts HTTPS→cleartext |
 | Large MP4 / slow start | Prefer 512Kb/smallest derivative; Range passthrough |
 | APK growth from `.so` | One ABI only (armeabi-v7a), ~0.8 MB total |
-| Source churn | Source isolated in `Ia.java`; swap provider adapter only |
+| Source churn | Source isolated in `Lk21ContentSource`; fallback composite to `ArchiveContentSource` |
 
 ## 13. Dependencies
 

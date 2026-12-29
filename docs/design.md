@@ -10,14 +10,16 @@ threading, memory, build/packaging, and verification for the **standalone** app.
 A single self-contained Android app (`com.leo.tinyplayer`, ~0.8 MB) with four moving parts:
 
 1. **TLS** — Conscrypt (bundled BoringSSL) makes HTTPS work on Android 7.
-2. **Catalog/Resolve** — Internet Archive search + MP4 resolution.
-3. **LocalProxy** — in-app `127.0.0.1` HTTP server bridging HTTPS→cleartext for `MediaPlayer`.
+2. **Catalog/Resolve** — LK21 default (search/browse/episodes/HLS resolve) with Internet
+   Archive fallback (`FallbackContentSource`) on errors or empty catalogs.
+3. **LocalProxy** — in-app `127.0.0.1` HTTP server bridging HTTPS→cleartext for `MediaPlayer`,
+   including HLS playlist rewriting and obfuscated-segment routing.
 4. **Player** — native `MediaPlayer` + `SurfaceView` (RK VPU hardware decode).
 
 ```
-MainActivity ── HTTPS (Conscrypt) ──► archive.org (search, metadata, posters)
-     │
-     └─ LocalProxy (127.0.0.1) ── HTTPS (Conscrypt) ──► archive.org (stream)
+MainActivity ── HTTPS (Conscrypt) ──► lk21.de / dramamu / videonode
+     │                                    └─ fallback → archive.org
+     └─ LocalProxy (127.0.0.1) ── HTTPS (Conscrypt) ──► lk21 HLS / archive MP4
             ▲ http cleartext
      PlayerActivity → MediaPlayer (RK VPU)
 ```
@@ -141,7 +143,8 @@ No coroutines/Rx/OkHttp — keeps the APK and object graph small.
 
 - **No WebView** (removes a huge memory class and the LMK crash risk).
 - **`largeHeap=true`** — raises ceiling to `heapsize` (384 MB), useful headroom for MediaPlayer/UI.
-- **Byte-bounded poster LRU** + downsampled decode → bounded bitmap memory.
+- **Byte-bounded poster LRU** (capped at 6 MB) + downsampled decode → bounded bitmap memory.
+- **Bounded LK21 detail-page LRU** (6 entries) → no unbounded HTML retention while browsing.
 - **Native decode** → RK VPU does the work; CPU stays low.
 - **Small derivative preference** (512 Kb MP4) → lower bitrate/parse load on the Cortex-A7.
 - **Cold start** measured ~0.6 s to first frame of the list.
@@ -210,7 +213,7 @@ No configuration. App shows Feature Films on first launch. Fully standalone.
 
 ## 12. Known limitations / future work
 
-- Catalog is public-domain/classic film (Internet Archive), not new releases.
+- Internet Archive fallback is a separate catalog (public-domain/classic), not a same-title mirror.
 - TV playback browses the classic-TV collection (no per-episode picker yet).
 - No subtitles UI, seek scrubber, or resume.
 - %-sized APK includes one native ABI; other ABIs intentionally omitted.
