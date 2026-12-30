@@ -9,6 +9,7 @@
 
     <application
         android:name=".App"
+        android:icon="@mipmap/ic_launcher"
         android:label="TinyPlayer"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
