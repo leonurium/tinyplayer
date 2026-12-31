@@ -27,11 +27,6 @@ public final class FallbackContentSource implements ContentSource {
     }
 
     @Override
-    public String label() {
-        return primary.label();
-    }
-
-    @Override
     public List<Item> browse(BrowseKind kind, int page) throws Exception {
         try {
             List<Item> rows = primary.browse(kind, page);
@@ -49,6 +44,12 @@ public final class FallbackContentSource implements ContentSource {
         } catch (Exception ignore) {
         }
         return fallback.search(query, page);
+    }
+
+    @Override
+    public void details(Item item) throws Exception {
+        if (item == null) return;
+        ownerOf(item).details(item);
     }
 
     @Override

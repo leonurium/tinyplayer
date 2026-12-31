@@ -85,6 +85,8 @@ public final class Lk21Check {
             eq("search slug", "avengers-endgame-2019", i.id);
             eq("search title", "Avengers: Endgame (2019)", i.title);
             eq("search year", "2019", i.year);
+            eq("search rating", "8.2", i.rating);
+            eq("search quality", "HD", i.quality);
             eq("search movie not series", false, i.series);
         }
         List<Item> se = src.search("queen of tears", 1);
@@ -103,6 +105,8 @@ public final class Lk21Check {
             eq("browse first slug", "fatherland-2026", i.id);
             eq("browse first title", "Fatherland", i.title);
             eq("browse first year", "2026", i.year);
+            eq("browse first rating", "7.3", i.rating);
+            eq("browse first quality", "HD", i.quality);
             eq("browse first poster",
                     "https://poster.assetsy.de/wp-content/uploads/2026/12/film-fatherland-2026-lk21.jpg",
                     i.poster);
@@ -114,6 +118,10 @@ public final class Lk21Check {
         batman.sourceKey = "lk21";
         batman.id = "batman-knightfall-part-1-knightfall-2026";
         batman.title = "Batman: Knightfall - Part 1: Knightfall (2026)";
+        src.details(batman);
+        eq("detail rating", "8.2", batman.rating);
+        eq("detail quality", "HD", batman.quality);
+        ok("detail synopsis mentions Arkham", batman.overview.contains("Arkham Asylum"));
 
         // --- episode picker (season-data JSON) --------------------------------
         Item fam = new Item();
@@ -121,6 +129,10 @@ public final class Lk21Check {
         fam.id = "family-register-2026";
         fam.title = "Family Register (2026)";
         fam.series = true;
+        src.details(fam);
+        eq("series detail rating", "8.2", fam.rating);
+        ok("series detail synopsis", fam.overview.contains("Family Register"));
+        ok("series synopsis drops list prefix", !fam.overview.startsWith("Terbaru"));
         List<Episode> eps = src.episodes(fam);
         ok("episodes parsed", eps.size() == 103);
         if (eps.size() >= 2) {
@@ -142,10 +154,10 @@ public final class Lk21Check {
         fbItem.sourceKey = "archive";
         fbItem.id = "fallback-film";
         fbItem.title = "Fallback Film";
-        final ContentSource fallback = new StubSource("archive", "Archive",
+        final ContentSource fallback = new StubSource("archive",
                 Collections.singletonList(fbItem), "https://fallback.example/film.mp4");
         FallbackContentSource composite = new FallbackContentSource(
-                new StubSource("lk21", "LK21", null, null), fallback);
+                new StubSource("lk21", null, null), fallback);
         eq("fallback browse", 1, composite.browse(BrowseKind.POPULAR, 1).size());
         eq("fallback search", 1, composite.search("film", 1).size());
         eq("fallback stream dispatch", "https://fallback.example/film.mp4",
@@ -158,20 +170,16 @@ public final class Lk21Check {
     // Primary throws / yields nothing; fallback serves a catalog row.
     private static final class StubSource implements ContentSource {
         private final String key;
-        private final String label;
         private final List<Item> rows;
         private final String stream;
 
-        StubSource(String key, String label, List<Item> rows, String stream) {
+        StubSource(String key, List<Item> rows, String stream) {
             this.key = key;
-            this.label = label;
             this.rows = rows;
             this.stream = stream;
         }
 
         public String key() { return key; }
-
-        public String label() { return label; }
 
         public List<Item> browse(BrowseKind kind, int page) throws Exception {
             if (rows == null) throw new Exception("primary down");

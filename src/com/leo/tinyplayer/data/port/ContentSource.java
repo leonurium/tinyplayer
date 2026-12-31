@@ -11,8 +11,6 @@ import java.util.List;
 public interface ContentSource {
     String key();
 
-    String label();
-
     List<Item> browse(BrowseKind kind, int page) throws Exception;
 
     List<Item> search(String query, int page) throws Exception;
@@ -23,4 +21,10 @@ public interface ContentSource {
 
     // Upstream (https) URL for the item, or a specific episode when non-null.
     String streamUrl(Item item, Episode episode) throws Exception;
+
+    // Fill in extra metadata (overview, rating) for an item whose list/search
+    // response only carried summary fields. Sources that already provide
+    // everything have nothing to add.
+    default void details(Item item) throws Exception {
+    }
 }

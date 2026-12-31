@@ -2,9 +2,11 @@ package com.leo.tinyplayer;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
@@ -12,7 +14,6 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -21,7 +22,7 @@ public class PlayerActivity extends Activity {
 
     SurfaceView surface;
     TextView status;
-    Button playPause;
+    TextView playPause;
     MediaPlayer mp;
     String url;
 
@@ -41,9 +42,11 @@ public class PlayerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         status = new TextView(this);
-        status.setTextColor(0xFFDDDDDD);
+        status.setTextColor(getColor(R.color.tp_white));
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         status.setText("Loading\u2026");
+        status.setBackgroundResource(R.drawable.bg_loading);
+        status.setPadding(dp(24), dp(12), dp(24), dp(12));
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sp.gravity = Gravity.CENTER;
@@ -52,17 +55,33 @@ public class PlayerActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(16), dp(8), dp(16), dp(8));
-        bar.setBackgroundColor(0xCC000000);
-        playPause = new Button(this);
+        bar.setPadding(dp(32), dp(18), dp(32), dp(14));
+        bar.setBackgroundResource(R.drawable.bg_player_bar);
+
+        playPause = new TextView(this);
         playPause.setText("\u23F8");
+        playPause.setTextColor(getColor(R.color.tp_on_accent));
+        playPause.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        playPause.setTypeface(Typeface.DEFAULT_BOLD);
+        playPause.setGravity(Gravity.CENTER);
+        playPause.setBackgroundResource(R.drawable.bg_btn_accent);
+        playPause.setPadding(dp(18), 0, dp(18), 0);
+        playPause.setMinHeight(dp(44));
+        playPause.setFocusable(true);
+        playPause.setClickable(true);
         bar.addView(playPause);
+
         TextView t = new TextView(this);
         t.append(getIntent().getStringExtra("title") == null ? "" : getIntent().getStringExtra("title"));
-        t.setTextColor(0xFFFFFFFF);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        t.setTextColor(getColor(R.color.tp_white));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(16), 0, 0, 0);
-        bar.addView(t);
+        bar.addView(t, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bp.gravity = Gravity.BOTTOM;

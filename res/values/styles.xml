@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.TinyPlayer" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tp_bg</item>
+        <item name="android:colorBackground">@color/tp_bg</item>
+        <item name="android:colorPrimary">@color/tp_bg</item>
+        <item name="android:colorPrimaryDark">@color/tp_bg</item>
+        <item name="android:colorAccent">@color/tp_accent</item>
+        <item name="android:colorControlActivated">@color/tp_accent</item>
+        <item name="android:colorControlNormal">@color/tp_muted</item>
+        <item name="android:textColorPrimary">@color/tp_white</item>
+        <item name="android:textColorSecondary">@color/tp_dim</item>
+        <item name="android:statusBarColor">@color/tp_bg</item>
+        <item name="android:navigationBarColor">@color/tp_bg</item>
+    </style>
+</resources>

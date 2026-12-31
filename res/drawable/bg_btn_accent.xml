@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <corners android:radius="8dp" />
+            <solid android:color="@color/tp_accent_hi" />
+            <stroke android:width="2dp" android:color="@color/tp_focus" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <corners android:radius="8dp" />
+            <solid android:color="@color/tp_accent_lo" />
+            <stroke android:width="2dp" android:color="@color/tp_focus" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="8dp" />
+            <solid android:color="@color/tp_accent" />
+            <stroke android:width="2dp" android:color="@color/tp_accent" />
+        </shape>
+    </item>
+</selector>

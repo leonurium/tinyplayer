@@ -55,25 +55,6 @@ final class PlaybackLauncher {
         }).start();
     }
 
-    static Intent episodesIntent(Activity from, Item item) {
-        Intent i = new Intent(from, EpisodeActivity.class);
-        i.putExtra("sourceKey", item.sourceKey);
-        i.putExtra("id", item.id);
-        i.putExtra("title", item.title);
-        i.putExtra("poster", item.poster);
-        return i;
-    }
-
-    static Item itemFrom(Intent intent) {
-        Item it = new Item();
-        it.sourceKey = intent.getStringExtra("sourceKey");
-        it.id = intent.getStringExtra("id");
-        it.title = intent.getStringExtra("title");
-        it.poster = intent.getStringExtra("poster");
-        it.series = true;
-        return it;
-    }
-
     private LastPlayed historyOf(Item item, Episode ep) {
         LastPlayed l = new LastPlayed();
         l.sourceKey = item.sourceKey;
