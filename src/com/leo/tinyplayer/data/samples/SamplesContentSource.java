@@ -67,11 +67,6 @@ public final class SamplesContentSource implements ContentSource {
     }
 
     @Override
-    public String label() {
-        return "Samples (free test clips)";
-    }
-
-    @Override
     public List<Item> browse(BrowseKind kind, int page) {
         List<Item> out = new ArrayList<Item>();
         for (Sample s : SAMPLES) out.add(toItem(s));

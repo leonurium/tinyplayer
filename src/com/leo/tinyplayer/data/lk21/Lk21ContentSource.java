@@ -65,11 +65,6 @@ public final class Lk21ContentSource implements ContentSource {
     }
 
     @Override
-    public String label() {
-        return "LK21";
-    }
-
-    @Override
     public List<Item> browse(BrowseKind kind, int page) throws Exception {
         String base;
         boolean series = false;
@@ -109,6 +104,21 @@ public final class Lk21ContentSource implements ContentSource {
         List<Episode> out = new ArrayList<Episode>(rows.size());
         for (Lk21Parser.EpisodeRow r : rows) out.add(r.episode());
         return out;
+    }
+
+    @Override
+    public void details(Item item) throws Exception {
+        if (item == null) return;
+        String body = detail(item).body;
+        if (item.overview == null || item.overview.length() == 0) {
+            item.overview = Lk21Parser.synopsis(body);
+        }
+        if (item.rating == null || item.rating.length() == 0) {
+            item.rating = Lk21Parser.detailRating(body);
+        }
+        if (item.quality == null || item.quality.length() == 0) {
+            item.quality = Lk21Parser.qualityOf(body);
+        }
     }
 
     @Override

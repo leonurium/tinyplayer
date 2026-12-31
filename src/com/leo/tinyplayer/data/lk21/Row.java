@@ -9,6 +9,8 @@ final class Row {
     String slug = "";
     String title = "";
     String year = "";
+    String rating = "";
+    String quality = "";
     String poster = "";
 
     Item item(String sourceKey) {
@@ -17,6 +19,8 @@ final class Row {
         it.id = slug;
         it.title = title;
         it.year = year;
+        it.rating = rating;
+        it.quality = quality;
         it.poster = poster.length() == 0 ? null : poster;
         it.series = "series".equals(type);
         return it;

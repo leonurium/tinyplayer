@@ -47,11 +47,6 @@ public final class MediaLibrarySource implements ContentSource {
     }
 
     @Override
-    public String label() {
-        return "Media Library";
-    }
-
-    @Override
     public List<Item> browse(BrowseKind kind, int page) throws Exception {
         return load();
     }
@@ -126,6 +121,8 @@ public final class MediaLibrarySource implements ContentSource {
         it.title = o.optString("title", id);
         it.year = o.optString("year", "");
         it.overview = o.optString("overview", "");
+        it.rating = o.optString("rating", "");
+        it.quality = o.optString("quality", "");
         String poster = o.optString("poster", "");
         it.poster = poster.length() > 0 ? poster : null;
         it.series = o.optBoolean("series", o.optJSONArray("episodes") != null);

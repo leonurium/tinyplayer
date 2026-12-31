@@ -40,11 +40,6 @@ public final class ArchiveContentSource implements ContentSource {
     }
 
     @Override
-    public String label() {
-        return "Internet Archive";
-    }
-
-    @Override
     public List<Item> browse(BrowseKind kind, int page) throws Exception {
         switch (kind) {
             case TV:
@@ -68,6 +63,7 @@ public final class ArchiveContentSource implements ContentSource {
     private List<Item> query(String q, String sort, int page, boolean tv) throws Exception {
         String url = SEARCH + "?q=" + enc(q)
                 + "&fl[]=identifier&fl[]=title&fl[]=year&fl[]=date&fl[]=description&fl[]=downloads"
+                + "&fl[]=avg_rating"
                 + "&sort[]=" + enc(sort)
                 + "&rows=" + ROWS + "&page=" + Math.max(1, page) + "&output=json";
         String body = http.get(url, null);
@@ -86,6 +82,12 @@ public final class ArchiveContentSource implements ContentSource {
             it.title = o.optString("title", id);
             it.year = yearOf(o);
             it.overview = descOf(o);
+            double avg = o.optDouble("avg_rating", 0);
+            if (avg > 0 && !Double.isNaN(avg)) {
+                // Archive rates 0–5; show everything on the same 0–10 scale.
+                double ten = Math.round(Math.min(avg, 5.0) * 2.0 * 10.0) / 10.0;
+                it.rating = String.valueOf(ten);
+            }
             it.poster = IMG + enc(id);
             it.series = tv;
             out.add(it);

@@ -19,6 +19,7 @@ import com.leo.tinyplayer.data.store.PrefsHistory;
 import com.leo.tinyplayer.domain.model.Item;
 import com.leo.tinyplayer.domain.usecase.BrowseTitles;
 import com.leo.tinyplayer.domain.usecase.ListEpisodes;
+import com.leo.tinyplayer.domain.usecase.LoadDetails;
 import com.leo.tinyplayer.domain.usecase.ResolvePlayback;
 import com.leo.tinyplayer.platform.LocalStreamProxy;
 
@@ -30,7 +31,7 @@ public final class App extends Application {
     private static final String KEY_SOURCE = "source";
     private static final String KEY_LIBRARY_BASE = "library.base";
 
-    private HttpClient http;
+    private final HttpClient http = new HttpUrlClient();
     private PosterLoader posters;
     private History history;
     private ContentSource archive;
@@ -40,6 +41,7 @@ public final class App extends Application {
 
     private final BrowseTitles browseTitles = new BrowseTitles();
     private final ListEpisodes listEpisodes = new ListEpisodes();
+    private final LoadDetails loadDetails = new LoadDetails();
     private ResolvePlayback resolvePlayback;
 
     @Override
@@ -49,17 +51,12 @@ public final class App extends Application {
         LocalStreamProxy.start();
 
         prefs = getSharedPreferences(PREF, MODE_PRIVATE);
-        http = new HttpUrlClient();
         posters = new LruPosterLoader();
         history = new PrefsHistory(this);
         archive = new ArchiveContentSource(http);
         samples = new SamplesContentSource();
         lk21Default = new FallbackContentSource(new Lk21ContentSource(http), archive);
         resolvePlayback = new ResolvePlayback(LocalStreamProxy.get());
-    }
-
-    public HttpClient http() {
-        return http;
     }
 
     public PosterLoader posters() {
@@ -76,6 +73,10 @@ public final class App extends Application {
 
     public ListEpisodes listEpisodes() {
         return listEpisodes;
+    }
+
+    public LoadDetails loadDetails() {
+        return loadDetails;
     }
 
     public ResolvePlayback resolvePlayback() {

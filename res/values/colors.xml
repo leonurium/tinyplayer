@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tp_bg">#14181C</color>
+    <color name="tp_surface">#1B222B</color>
+    <color name="tp_surface_hi">#232E3A</color>
+    <color name="tp_surface_press">#2B3947</color>
+    <color name="tp_border">#26313C</color>
+    <color name="tp_outline">#344350</color>
+    <color name="tp_input">#171C23</color>
+    <color name="tp_poster">#1E262F</color>
+    <color name="tp_accent">#38E888</color>
+    <color name="tp_accent_hi">#57F5A2</color>
+    <color name="tp_accent_lo">#23B76B</color>
+    <color name="tp_on_accent">#05140C</color>
+    <color name="tp_white">#F5F8FA</color>
+    <color name="tp_dim">#B8C2CC</color>
+    <color name="tp_muted">#8C98A6</color>
+    <color name="tp_focus">#FFFFFF</color>
+    <color name="tp_star">#F2B95C</color>
+    <color name="tp_chip">#222B34</color>
+    <color name="tp_chip_border">#3A4654</color>
+    <color name="tp_hero_start">#163A30</color>
+    <color name="tp_hero_end">#14181C</color>
+    <color name="tp_rating_bg">#CC12161B</color>
+</resources>

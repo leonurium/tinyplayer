@@ -51,11 +51,6 @@ public final class LocalStreamProxy implements StreamProxy {
     }
 
     @Override
-    public int port() {
-        return port;
-    }
-
-    @Override
     public String localUrl(String upstream) {
         // Keep a real extension on the path: Android's MediaPlayer sniffs HLS by
         // a .m3u8 path suffix, so that must survive the loopback hop.

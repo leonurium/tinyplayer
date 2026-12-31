@@ -2,8 +2,7 @@ package com.leo.tinyplayer.data.port;
 
 import java.util.Map;
 
-// Port: plain HTTP GET/POST. TLS is supplied by whichever TlsProvider is
-// installed (Conscrypt on the device).
+// Port: plain HTTP GET/POST. TLS is installed globally at startup.
 public interface HttpClient {
     String get(String url, Map<String, String> headers) throws Exception;
 

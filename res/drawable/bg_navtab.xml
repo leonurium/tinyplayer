@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:state_focused="true">
+        <layer-list>
+            <item>
+                <shape>
+                    <corners android:radius="6dp" />
+                    <solid android:color="@color/tp_surface_hi" />
+                </shape>
+            </item>
+            <item android:gravity="bottom" android:height="3dp">
+                <shape>
+                    <solid android:color="@color/tp_accent" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:state_focused="true">
+        <layer-list>
+            <item>
+                <shape>
+                    <corners android:radius="6dp" />
+                    <solid android:color="@color/tp_surface_hi" />
+                </shape>
+            </item>
+            <item android:gravity="bottom" android:height="2dp">
+                <shape>
+                    <solid android:color="@color/tp_focus" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:state_selected="true">
+        <layer-list>
+            <item android:gravity="bottom" android:height="3dp">
+                <shape>
+                    <solid android:color="@color/tp_accent" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <corners android:radius="6dp" />
+            <solid android:color="@color/tp_surface_press" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="#00000000" />
+        </shape>
+    </item>
+</selector>

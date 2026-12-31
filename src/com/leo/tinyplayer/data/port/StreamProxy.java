@@ -4,6 +4,4 @@ package com.leo.tinyplayer.data.port;
 // loopback http URL. Implemented by the in-app stream proxy.
 public interface StreamProxy {
     String localUrl(String upstream);
-
-    int port();
 }

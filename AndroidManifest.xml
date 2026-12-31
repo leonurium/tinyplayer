@@ -16,7 +16,7 @@
         android:extractNativeLibs="true"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.TinyPlayer">
 
         <activity
             android:name=".MainActivity"

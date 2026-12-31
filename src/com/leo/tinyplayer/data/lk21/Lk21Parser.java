@@ -40,6 +40,10 @@ final class Lk21Parser {
             if (r.poster.length() > 0) {
                 r.poster = "https://poster.assetsy.de/wp-content/uploads/" + r.poster;
             }
+            double rating = Lk21Html.jsonNum(rec, "rating");
+            if (rating > 0) r.rating = oneDecimal(rating);
+            String quality = Lk21Html.jsonStr(rec, "quality").trim();
+            if (quality.length() > 0) r.quality = quality.toUpperCase(java.util.Locale.US);
             out.add(r);
         }
         return out;
@@ -67,11 +71,50 @@ final class Lk21Parser {
                 r.title = Lk21Html.stripDecoded(Lk21Html.attr(Lk21Html.elementOpen(card, "img"), "alt"));
             }
             r.year = digitsOnly(Lk21Html.stripDecoded(Lk21Html.element(card, "span", "datePublished")));
+            String rating = Lk21Html.stripDecoded(Lk21Html.element(card, "span", "ratingValue"));
+            if (rating.length() > 0) r.rating = rating;
+            r.quality = qualityOf(card);
             String img = Lk21Html.elementOpen(card, "img");
             r.poster = Lk21Html.attr(img, "src");
             out.add(r);
         }
         return out;
+    }
+
+    // --- detail page: synopsis + rating --------------------------------------
+
+    // Synopsis text from the detail page's <div class="synopsis …"> block.
+    static String synopsis(String html) {
+        if (html == null) return "";
+        String block = Lk21Html.element(html, "div", "class=\"synopsis");
+        if (block.length() == 0) block = Lk21Html.element(html, "div", "synopsis");
+        if (block.length() == 0) return "";
+        // element() may return the wrapping meta-info div; trim to the
+        // synopsis block itself so prefixes like "Terbaru: …" drop out.
+        int c = block.indexOf("class=\"synopsis");
+        if (c > 0) {
+            int open = block.lastIndexOf("<div", c);
+            if (open >= 0) block = block.substring(open);
+        }
+        String s = Lk21Html.stripDecoded(block).trim();
+        return s.length() > 600 ? s.substring(0, 600) + "\u2026" : s;
+    }
+
+    // "<span class=\"label label-HD\">HD</span>" on cards/detail pages.
+    static String qualityOf(String html) {
+        if (html == null) return "";
+        String label = Lk21Html.stripDecoded(Lk21Html.element(html, "span", "label-")).trim();
+        return label.length() <= 6 ? label.toUpperCase(java.util.Locale.US) : "";
+    }
+
+    // "<span class=\"rating-number\">8.2</span>" on the detail page.
+    static String detailRating(String html) {
+        if (html == null) return "";
+        return Lk21Html.stripDecoded(Lk21Html.element(html, "span", "rating-number")).trim();
+    }
+
+    private static String oneDecimal(double v) {
+        return String.valueOf(Math.round(v * 10.0) / 10.0);
     }
 
     private static String digitsOnly(String s) {
